@@ -19,53 +19,84 @@ interface CandidateRowProps {
   candidate: JobPostingCandidate;
   rowClassName?: string;
   selectionDisabled?: boolean;
+  /** Blocks row open / chevron as well as selection. */
+  interactionDisabled?: boolean;
   onToggleSelect?: (id: string, selected: boolean) => void;
+  /** Chevron only — opens the applicant profile layer. */
   onOpen?: (id: string) => void;
+  /** Row body (not checkbox / chevron) — e.g. mention name in chat. */
+  onRowClick?: (id: string) => void;
+  showCheckbox?: boolean;
   showChevron?: boolean;
+  showMatchScore?: boolean;
+  /** When true, show badgeType including "Employee". Default hides Employee. */
+  showEmployeeBadge?: boolean;
 }
 
 export function CandidateRow({
   candidate,
   rowClassName = "cc-row",
   selectionDisabled = false,
+  interactionDisabled = false,
   onToggleSelect,
   onOpen,
+  onRowClick,
+  showCheckbox = true,
   showChevron = true,
+  showMatchScore = true,
+  showEmployeeBadge = false,
 }: CandidateRowProps) {
+  const showBadge =
+    !!candidate.badgeType &&
+    (showEmployeeBadge || candidate.badgeType !== "Employee");
+  const canOpen = Boolean(onOpen) && !interactionDisabled;
+  const canRowClick = Boolean(onRowClick) && !interactionDisabled;
+  const canSelect = showCheckbox && !selectionDisabled && !interactionDisabled;
+
   return (
     <div
       className={rowClassName}
-      onClick={() => onOpen?.(candidate.id)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") onOpen?.(candidate.id);
+      onClick={() => {
+        if (!canRowClick) return;
+        onRowClick?.(candidate.id);
       }}
-      role={onOpen ? "button" : undefined}
-      tabIndex={onOpen ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (!canRowClick) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onRowClick?.(candidate.id);
+        }
+      }}
+      role={canRowClick ? "button" : undefined}
+      tabIndex={canRowClick ? 0 : undefined}
+      aria-disabled={interactionDisabled || undefined}
     >
-      <span
-        className="cc-checkbox"
-        role="checkbox"
-        aria-checked={candidate.selected}
-        aria-disabled={selectionDisabled || undefined}
-        onClick={(e) => {
-          if (selectionDisabled) return;
-          e.stopPropagation();
-          onToggleSelect?.(candidate.id, !candidate.selected);
-        }}
-        onKeyDown={(e) => {
-          if (selectionDisabled) return;
-          if (e.key === " " || e.key === "Enter") {
-            e.preventDefault();
+      {showCheckbox ? (
+        <span
+          className="cc-checkbox"
+          role="checkbox"
+          aria-checked={candidate.selected}
+          aria-disabled={!canSelect || undefined}
+          onClick={(e) => {
+            if (!canSelect) return;
             e.stopPropagation();
             onToggleSelect?.(candidate.id, !candidate.selected);
-          }
-        }}
-        tabIndex={selectionDisabled ? -1 : 0}
-      />
+          }}
+          onKeyDown={(e) => {
+            if (!canSelect) return;
+            if (e.key === " " || e.key === "Enter") {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleSelect?.(candidate.id, !candidate.selected);
+            }
+          }}
+          tabIndex={canSelect ? 0 : -1}
+        />
+      ) : null}
       <div className="cc-row-main">
         <div className="cc-row-top">
           <span className="cc-name">{candidate.name}</span>
-          {candidate.badgeType && candidate.badgeType !== "Employee" && (
+          {showBadge && (
             <span
               className={`cc-badge ${
                 candidate.badgeType === "Referral" ? "cc-badge-green" : "cc-badge-grey"
@@ -77,14 +108,16 @@ export function CandidateRow({
         </div>
         <div className="cc-address">{candidate.address}</div>
       </div>
-      <MatchScore score={candidate.matchScore} />
+      {showMatchScore && <MatchScore score={candidate.matchScore} />}
       {showChevron && (
         <button
           className="cc-row-chevron"
           aria-label="Open"
           type="button"
+          disabled={!canOpen}
           onClick={(e) => {
             e.stopPropagation();
+            if (!canOpen) return;
             onOpen?.(candidate.id);
           }}
         >

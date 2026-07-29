@@ -23,6 +23,10 @@ function parseSettings(
     return v ? parseInt(v, 10) : fallback;
   };
   const str = (key: string, fallback: string) => searchParams.get(key) ?? fallback;
+  const bool = (key: string, fallback: boolean) => {
+    const v = searchParams.get(key);
+    return v === null ? fallback : v === "1";
+  };
 
   return {
     avV: str("avV", defaults.avV),
@@ -37,6 +41,7 @@ function parseSettings(
     apV: str("apV", defaults.apV),
     apD: num("apD", defaults.apD),
     apDel: num("apDel", defaults.apDel),
+    swapSides: bool("swap", defaults.swapSides),
   };
 }
 
@@ -116,6 +121,7 @@ export function useAnimationSettings(isOpen: boolean, notifVisible: boolean) {
         apV: next.apV,
         apD: String(next.apD),
         apDel: String(next.apDel),
+        swap: next.swapSides ? "1" : "0",
       });
       router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     },
@@ -130,8 +136,8 @@ export function useAnimationSettings(isOpen: boolean, notifVisible: boolean) {
   return { settings, updateSettings, saveAsDefault, formatDuration, codeSnippets };
 }
 
-export function useAccordionCards() {
-  const [openCards, setOpenCards] = useState<Record<string, boolean>>({});
+export function useAccordionCards(initialOpen: Record<string, boolean> = {}) {
+  const [openCards, setOpenCards] = useState<Record<string, boolean>>(initialOpen);
 
   const toggleCard = useCallback((name: string) => {
     setOpenCards((prev) => ({ ...prev, [name]: !prev[name] }));

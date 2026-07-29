@@ -23,6 +23,7 @@ import {
   JobPostingCandidate,
   JobPostingResponse,
 } from "@/lib/types";
+import type { ActiveScenarioId } from "@/lib/scenarios";
 
 function updateCandidateSelection(
   list: JobPostingCandidate[],
@@ -75,6 +76,7 @@ export function WinstonScene() {
   const [selectedCandidate, setSelectedCandidate] = useState<CandidateDetailResponse | null>(null);
   const [backOfficeOpen, setBackOfficeOpen] = useState(false);
   const backOfficeRef = useRef<HTMLDivElement>(null);
+  const [activeScenarioId, setActiveScenarioId] = useState<ActiveScenarioId>(null);
 
   const animationRefs = useMemo(
     () => ({
@@ -202,9 +204,12 @@ export function WinstonScene() {
         backOfficeOpen={backOfficeOpen}
         settings={settings}
         codeSnippets={codeSnippets}
+        activeScenarioId={activeScenarioId}
         onTogglePanel={animations.toggle}
         onTriggerNotif={animations.triggerNotif}
         onToggleBackOffice={() => setBackOfficeOpen((v) => !v)}
+        onToggleSwapSides={() => updateSettings({ swapSides: !settings.swapSides })}
+        onSelectScenario={setActiveScenarioId}
         onSettingsChange={updateSettings}
         onSaveDefault={saveAsDefault}
         formatDuration={formatDuration}
@@ -230,6 +235,8 @@ export function WinstonScene() {
         actionPanelOpen={animations.actionPanelOpen}
         headerMode={animations.headerMode}
         isDesktop={isDesktop}
+        swapSides={settings.swapSides}
+        scenarioId={activeScenarioId}
         onToggle={animations.toggle}
         onToggleMenu={animations.toggleMenu}
         onMenuAction={handleMenuAction}

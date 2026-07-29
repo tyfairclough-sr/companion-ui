@@ -109,26 +109,23 @@ export function QuickReplies({ replies = DEFAULT_REPLIES, onSelect, disabled = f
           >
             <PlusIcon />
             <span className="quick-reply-label">{label}</span>
-            {status === "idle" &&
-              (canRefresh ? (
-                <span
-                  className="quick-reply-refresh"
-                  role="button"
-                  tabIndex={disabled ? -1 : 0}
-                  aria-label="Show a different suggestion"
-                  onClick={handleRefresh}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleRefresh(e as unknown as React.MouseEvent);
-                    }
-                  }}
-                >
-                  <RefreshIcon />
-                </span>
-              ) : (
+            {canRefresh && (
+              <span
+                className="quick-reply-refresh"
+                role="button"
+                tabIndex={disabled ? -1 : 0}
+                aria-label="Show a different suggestion"
+                onClick={handleRefresh}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleRefresh(e as unknown as React.MouseEvent);
+                  }
+                }}
+              >
                 <RefreshIcon />
-              ))}
+              </span>
+            )}
             {status === "thinking" && <SpinnerIcon />}
             {status === "complete" && <CheckIcon />}
           </button>

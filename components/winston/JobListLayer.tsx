@@ -18,13 +18,32 @@ interface JobListLayerProps {
   candidates: JobPostingCandidate[];
   isOpen: boolean;
   selectionDisabled?: boolean;
+  /**
+   * Rate-candidates: no multi-select checkboxes or schedule footer —
+   * row click picks a single applicant.
+   */
+  singleSelect?: boolean;
   onToggleSelect: (id: string, selected: boolean) => void;
   onOpenCandidate: (id: string) => void;
+  /** Row body click — mention the applicant in chat. */
+  onCandidateRowClick: (id: string) => void;
   onScheduleSelected: () => void;
 }
 
 export const JobListLayer = forwardRef<HTMLDivElement, JobListLayerProps>(
-  function JobListLayer({ candidates, isOpen, selectionDisabled = false, onToggleSelect, onOpenCandidate, onScheduleSelected }, ref) {
+  function JobListLayer(
+    {
+      candidates,
+      isOpen,
+      selectionDisabled = false,
+      singleSelect = false,
+      onToggleSelect,
+      onOpenCandidate,
+      onCandidateRowClick,
+      onScheduleSelected,
+    },
+    ref
+  ) {
     const isLoading = useSkeletonReveal({
       enabled: isOpen,
       ready: candidates.length > 0,
@@ -61,10 +80,13 @@ export const JobListLayer = forwardRef<HTMLDivElement, JobListLayerProps>(
     );
 
     return (
-      <div className="job-list-layer" ref={ref}>
+      <div className={`job-list-layer${singleSelect ? " job-list-layer--single-select" : ""}`} ref={ref}>
         <div className="job-list-scroll" ref={scrollRef}>
           {isLoading ? (
-            <JobListSkeleton rowCount={Math.max(candidates.length, 6)} />
+            <JobListSkeleton
+              rowCount={Math.max(candidates.length, 6)}
+              showCheckbox={!singleSelect}
+            />
           ) : (
             candidates.map((candidate) => (
               <CandidateRow
@@ -72,21 +94,25 @@ export const JobListLayer = forwardRef<HTMLDivElement, JobListLayerProps>(
                 candidate={candidate}
                 rowClassName="job-list-row"
                 selectionDisabled={selectionDisabled}
-                onToggleSelect={onToggleSelect}
+                showCheckbox={!singleSelect}
+                onToggleSelect={singleSelect ? undefined : onToggleSelect}
                 onOpen={onOpenCandidate}
+                onRowClick={onCandidateRowClick}
               />
             ))
           )}
         </div>
-        <div className="job-list-floating-actions">
-          <button className="job-list-action-btn" type="button" disabled={!hasSelection || selectionDisabled} onClick={onScheduleSelected}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="3" />
-              <path d="M8 12l3 3 5-6" />
-            </svg>
-            Schedule selected
-          </button>
-        </div>
+        {!singleSelect ? (
+          <div className="job-list-floating-actions">
+            <button className="job-list-action-btn" type="button" disabled={!hasSelection || selectionDisabled} onClick={onScheduleSelected}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <path d="M8 12l3 3 5-6" />
+              </svg>
+              Schedule selected
+            </button>
+          </div>
+        ) : null}
       </div>
     );
   }
