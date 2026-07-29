@@ -57,6 +57,8 @@ export interface AnimationSettings {
   apV: string;
   apD: number;
   apDel: number;
+  // Flips the chat column and the action panel to opposite sides of the panel.
+  swapSides: boolean;
 }
 
 export const DEFAULT_ANIMATION_SETTINGS: AnimationSettings = {
@@ -72,6 +74,7 @@ export const DEFAULT_ANIMATION_SETTINGS: AnimationSettings = {
   apV: "easein",
   apD: 250,
   apDel: 0,
+  swapSides: false,
 };
 
 const DEFAULT_SETTINGS_STORAGE_KEY = "winston-animation-defaults";

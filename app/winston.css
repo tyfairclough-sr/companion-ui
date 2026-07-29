@@ -302,7 +302,39 @@ body {
   border-top: 1px solid #f0f0f0;
   background: white;
 }
-.el-card.open .el-card-body { display: block; }
+.el-card.open > .el-card-body { display: block; }
+
+/* Nested option cards inside a top-level controls section */
+.el-card-body > .el-card:last-child {
+  margin-bottom: 0;
+}
+
+/* ── Scenario list (Animation Tester) ── */
+.scenario-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scenario-btn {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid #ddd;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  color: #222;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.scenario-btn:hover { background: #f3f3f3; }
+.scenario-btn.is-active {
+  background: #111;
+  border-color: #111;
+  color: #fff;
+}
 
 /* ── Field styles ── */
 .field { margin-bottom: 10px; }
@@ -396,6 +428,10 @@ body {
   margin-top: 12px;
   margin-bottom: 12px;
   transition: background 0.2s, opacity 0.15s;
+}
+/* Nested under Animation options — body padding already provides top space */
+.el-card-body > .toggle-btn:first-child {
+  margin-top: 0;
 }
 .toggle-btn:hover { opacity: 0.85; }
 .toggle-btn.is-open { background: #4BD675; color: #0F2333; }
@@ -635,6 +671,18 @@ body {
   .panel--desktop .panel-action-col--visible {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  /* Swapped layout: action panel on the outer (left) side, chat against the
+     screen edge. Only applies on desktop, where the two columns sit side by
+     side — below this breakpoint the action panel is a full-panel overlay. */
+  .panel--desktop.panel--swapped .panel-columns {
+    flex-direction: row-reverse;
+  }
+
+  .panel--desktop.panel--swapped .panel-action-col {
+    border-left: none;
+    border-right: 1px solid #E8E8E8;
   }
 }
 
@@ -930,6 +978,32 @@ body {
   border-radius: 0 8px 8px 8px;
 }
 
+/* Figma AID Rate and Feedback — warning message bubble (371:41272) */
+.ai-reply-bubble--warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 311px;
+  padding: 8px 16px 8px 8px;
+  border-radius: 16px;
+  background: #fbf5e5;
+  color: #855007;
+  letter-spacing: 0.12px;
+}
+
+.ai-reply-warning-icon {
+  display: block;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.ai-reply-warning-text {
+  flex: 1 0 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
 /* ── Chat loading indicator (post-action processing state) ── */
 .chat-loading {
   align-self: flex-start;
@@ -1180,6 +1254,11 @@ body {
   padding: 0px;
   gap: 0px;
 }
+/* Figma companion / card / list (363:41545) — Show All applicants */
+.cc-rows--spaced {
+  padding: 0;
+  gap: 0;
+}
 .cc-row {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   width: 100%;
@@ -1189,6 +1268,17 @@ body {
   border-radius: 0;
   border-bottom: 1px solid #f0f0f0;
   cursor: pointer;
+}
+.cc-row--list {
+  height: auto;
+  min-height: 0;
+  padding: 8px 16px;
+  border-bottom: none;
+  justify-content: flex-start;
+}
+.cc-row--list:hover { background: transparent; }
+.cc-row--list .cc-name {
+  flex: 0 1 auto;
 }
 .cc-row:hover { background: #FAFAFA; }
 .cc-checkbox {
@@ -1303,6 +1393,217 @@ body {
   cursor: not-allowed;
 }
 .cc-footer-btn:disabled:hover { background: transparent; }
+.cc-footer-spacer { flex: 1; }
+
+.companion-card--list .cc-footer {
+  height: 52px;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+/* Disabled checkboxes — Figma companion / card / list (363:41545) */
+.companion-card--list .cc-checkbox {
+  border-color: #B2B6B2;
+  background: #E5EAE5;
+  cursor: default;
+  pointer-events: none;
+  opacity: 1;
+}
+
+/* Rated applicant — checked but still non-interactive */
+.companion-card--list .cc-checkbox[aria-checked="true"] {
+  background: #238740;
+  border-color: #238740;
+}
+
+/* Stale list — no longer the latest agent turn */
+.companion-card--disabled {
+  opacity: 0.55;
+  pointer-events: none;
+  color: #6A6E6A;
+}
+.companion-card--disabled .cc-title,
+.companion-card--disabled .cc-name,
+.companion-card--disabled .cc-status {
+  color: #6A6E6A;
+}
+.companion-card--disabled .cc-footer-btn {
+  color: #929692;
+  cursor: default;
+}
+.companion-card--disabled .cc-row,
+.companion-card--disabled .cc-row-chevron {
+  cursor: default;
+}
+
+/* ── Rate & review companion card (Scenario One) ── */
+.rate-review-card {
+  width: 100%;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05), 0 4px 20px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  color: #383C38;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.rate-review-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid #D6DAD6;
+}
+.rate-review-header-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rate-review-name {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: 0.12px;
+  color: #383C38;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rate-review-subline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.rate-review-subtitle {
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.12px;
+  color: #6A6E6A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rate-review-chevron {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  padding: 8px;
+}
+.rate-review-chevron:hover { background: #FAFAFA; }
+.rate-review-chevron img {
+  width: 6px;
+  height: 10px;
+  display: block;
+}
+.rate-review-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+}
+.rate-review-label {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.12px;
+  color: #383C38;
+}
+.rate-review-stars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 2px;
+}
+.rate-review-star {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+}
+.rate-review-star:hover { background: #FAFAFA; }
+.rate-review-star:focus-visible {
+  outline: 2px solid #383C38;
+  outline-offset: 1px;
+}
+.rate-review-star img {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+.rate-review-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  max-width: 278px;
+}
+.rate-review-feedback-label {
+  margin: 0;
+  padding: 5px 0;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.12px;
+  color: #6A6E6A;
+}
+.rate-review-feedback-value {
+  margin: 0;
+  min-height: 40px;
+  max-height: 40px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.12px;
+  color: #383C38;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rate-review-feedback-value.is-empty {
+  color: #929692;
+}
+
+/* Stale rating card — no longer the latest agent turn */
+.rate-review-card--disabled {
+  opacity: 0.55;
+  pointer-events: none;
+  color: #6A6E6A;
+}
+.rate-review-card--disabled .rate-review-name,
+.rate-review-card--disabled .rate-review-label,
+.rate-review-card--disabled .rate-review-feedback-value {
+  color: #6A6E6A;
+}
+.rate-review-card--disabled .rate-review-star,
+.rate-review-card--disabled .rate-review-chevron {
+  cursor: default;
+}
+.rate-review-card--disabled .rate-review-star:hover,
+.rate-review-card--disabled .rate-review-chevron:hover {
+  background: transparent;
+}
+.rate-review-card--disabled .rate-review-star img {
+  opacity: 0.7;
+  filter: grayscale(1);
+}
 
 /* ── Panel footer / input bar ── */
 .panel-footer {
@@ -1498,6 +1799,10 @@ body {
   flex: 1;
   overflow-y: auto;
   padding-bottom: 72px;
+}
+
+.job-list-layer--single-select .job-list-scroll {
+  padding-bottom: 0;
 }
 
 .job-list-floating-actions {

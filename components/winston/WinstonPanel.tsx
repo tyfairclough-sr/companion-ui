@@ -2,10 +2,31 @@
 
 import { forwardRef, useState, useRef, useEffect, useLayoutEffect } from "react";
 import { JobPostingResponse, CandidateDetailResponse, JobPostingCandidate } from "@/lib/types";
+import type { ActiveScenarioId } from "@/lib/scenarios";
+import {
+  FEEDBACK_SUCCESS_REPLY,
+  FEEDBACK_WARNING_REPLY,
+  findRateCandidateById,
+  GO_BACK_TO_APPLICANT_LIST_REPLY,
+  RATE_CANDIDATE_LOADING_MS,
+  RATE_NEXT_CANDIDATE_REPLY,
+  ratingAskFeedbackReply,
+  ratingWithFeedbackReply,
+  SKIP_APPLICANT_REPLY,
+} from "@/lib/scenarios";
 import { useAndroidChromeInset } from "@/hooks/useAndroidChromeInset";
 import { useSkeletonReveal } from "@/hooks/useSkeletonReveal";
 import { useSheetSnap } from "@/hooks/useSheetSnap";
-import { ChatStream, buildMainChatStreamItems, buildSheetFullHistoryItems, buildSheetPeekStreamItems } from "./ChatStream";
+import {
+  ChatStream,
+  buildMainChatStreamItems,
+  buildSheetFullHistoryItems,
+  buildSheetPeekStreamItems,
+  getActiveRatingJourney,
+  getRatedCandidateIds,
+  isRatingCardLatest,
+  type RatingJourneyState,
+} from "./ChatStream";
 import { JobListLayer } from "./JobListLayer";
 import { CandidateAppLayer } from "./CandidateAppLayer";
 import { ContactCardLayer } from "./ContactCardLayer";
@@ -24,6 +45,8 @@ interface WinstonPanelProps {
   actionPanelOpen: boolean;
   headerMode: "default" | "jobList" | "candidate" | "contact";
   isDesktop: boolean;
+  swapSides: boolean;
+  scenarioId: ActiveScenarioId;
   onToggle: () => void;
   onToggleMenu: (e?: React.MouseEvent) => void;
   onMenuAction: (action: "reset" | "history") => void;
@@ -56,6 +79,8 @@ export const WinstonPanel = forwardRef<HTMLDivElement, WinstonPanelProps>(
       actionPanelOpen,
       headerMode,
       isDesktop,
+      swapSides,
+      scenarioId,
       onToggle,
       onToggleMenu,
       onMenuAction,
@@ -84,6 +109,46 @@ export const WinstonPanel = forwardRef<HTMLDivElement, WinstonPanelProps>(
     const [quickRepliesUsed, setQuickRepliesUsed] = useState(false);
     const [scheduling, setScheduling] = useState(false);
     const [selectionDisabled, setSelectionDisabled] = useState(false);
+    const [ratingJourneys, setRatingJourneys] = useState<RatingJourneyState[]>([]);
+    const ratingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const ratingJourney = getActiveRatingJourney(ratingJourneys);
+
+    const updateActiveJourney = (
+      updater: (journey: RatingJourneyState) => RatingJourneyState
+    ) => {
+      setRatingJourneys((prev) => {
+        const activeIndex = prev.findIndex((journey) => !journey.completed);
+        if (activeIndex < 0) return prev;
+        return prev.map((journey, index) =>
+          index === activeIndex ? updater(journey) : journey
+        );
+      });
+    };
+
+    const markJourneyNextStepUsed = (startMessageIndex: number) => {
+      setRatingJourneys((prev) =>
+        prev.map((journey) =>
+          journey.startMessageIndex === startMessageIndex
+            ? { ...journey, nextStepRepliesUsed: true }
+            : journey
+        )
+      );
+    };
+
+    const clearRatingTimer = () => {
+      if (ratingTimerRef.current) {
+        clearTimeout(ratingTimerRef.current);
+        ratingTimerRef.current = null;
+      }
+    };
+
+    useEffect(() => {
+      setSentMessages([]);
+      setQuickRepliesUsed(false);
+      setScheduling(false);
+      clearRatingTimer();
+      setRatingJourneys([]);
+    }, [scenarioId]);
 
     // Mobile-only slide-up sheet: three snap states (collapsed, peek, full history).
     const [latestExchange, setLatestExchange] = useState<
@@ -112,7 +177,10 @@ export const WinstonPanel = forwardRef<HTMLDivElement, WinstonPanelProps>(
     // dismissed when the user enters their first prompt.
     const [welcomeDismissed, setWelcomeDismissed] = useState(false);
     const [welcomeExited, setWelcomeExited] = useState(false);
-    const welcomeInverted = isOpen && !welcomeDismissed && !welcomeExited;
+    // Scenario stubs replace the default stream — skip the welcome overlay so
+    // the scenario chat is visible immediately.
+    const welcomeInverted =
+      isOpen && !welcomeDismissed && !welcomeExited && scenarioId === null;
     const bodyRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const scheduleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -148,16 +216,209 @@ export const WinstonPanel = forwardRef<HTMLDivElement, WinstonPanelProps>(
         setInputValue("");
         return;
       }
+
+      const messageIndex = sentMessages.length;
       setSentMessages((prev) => [...prev, text]);
       setInputValue("");
       setWelcomeDismissed(true);
+
+      if (
+        scenarioId === "rate-candidates" &&
+        ratingJourney &&
+        !ratingJourney.loading &&
+        !ratingJourney.completed
+      ) {
+        const hasRating = ratingJourney.stars > 0;
+        if (hasRating) {
+          updateActiveJourney((prev) => ({
+            ...prev,
+            completed: true,
+            feedback: text,
+            feedbackResponses: [
+              ...prev.feedbackResponses,
+              {
+                messageIndex,
+                variant: "success",
+                text: FEEDBACK_SUCCESS_REPLY,
+                submittedCard: {
+                  rating: prev.stars,
+                  feedback: text,
+                  ratingTone: prev.starsUserSelected ? "user" : "preset",
+                },
+              },
+            ],
+          }));
+        } else {
+          // Keep pending feedback on the card so a later rating can complete the journey.
+          updateActiveJourney((prev) => ({
+            ...prev,
+            feedback: text,
+            feedbackResponses: [
+              ...prev.feedbackResponses,
+              {
+                messageIndex,
+                variant: "warning",
+                text: FEEDBACK_WARNING_REPLY,
+              },
+            ],
+          }));
+        }
+      }
     };
 
     const handleQuickReply = (label: string) => {
+      const normalized = label.toLowerCase();
+
+      if (normalized === SKIP_APPLICANT_REPLY) {
+        if (!ratingJourney || ratingJourney.loading || ratingJourney.completed) return;
+        setSentMessages((prev) => [...prev, label]);
+        updateActiveJourney((prev) => ({ ...prev, completed: true }));
+        return;
+      }
+
+      if (
+        normalized === RATE_NEXT_CANDIDATE_REPLY.toLowerCase() ||
+        normalized === GO_BACK_TO_APPLICANT_LIST_REPLY.toLowerCase()
+      ) {
+        const completedJourney = [...ratingJourneys]
+          .reverse()
+          .find((journey) => journey.completed && !journey.nextStepRepliesUsed);
+        if (!completedJourney) return;
+        markJourneyNextStepUsed(completedJourney.startMessageIndex);
+        setSentMessages((prev) => [...prev, label]);
+        setWelcomeDismissed(true);
+        return;
+      }
+
       if (quickRepliesUsed) return;
       setSentMessages((prev) => [...prev, label]);
       setQuickRepliesUsed(true);
       setWelcomeDismissed(true);
+    };
+
+    const handleOpenCandidate = (id: string) => {
+      onOpenCandidate(id);
+    };
+
+    const findCandidateName = (id: string): string | null => {
+      const fromRate = findRateCandidateById(id);
+      if (fromRate) return fromRate.name;
+      const fromJob = job?.candidates.find((candidate) => candidate.id === id);
+      if (fromJob) return fromJob.name;
+      const fromAll = allCandidates.find((candidate) => candidate.id === id);
+      return fromAll?.name ?? null;
+    };
+
+    const handleCandidateRowClick = (id: string) => {
+      if (scenarioId === "rate-candidates") {
+        // Only one in-progress rating at a time; completed journeys stay in history.
+        if (ratingJourney) return;
+
+        // Expanded "(N) More" list uses API candidates — resolve from there too.
+        const candidate =
+          findRateCandidateById(id) ??
+          allCandidates.find((c) => c.id === id) ??
+          job?.candidates.find((c) => c.id === id) ??
+          null;
+
+        if (candidate) {
+          clearRatingTimer();
+          const startMessageIndex = sentMessages.length;
+          setSentMessages((prev) => [...prev, candidate.name]);
+          setWelcomeDismissed(true);
+          if (jobListOpen) onCloseJobList();
+          setRatingJourneys((prev) => [
+            ...prev,
+            {
+              candidate,
+              startMessageIndex,
+              loading: true,
+              stars: 0,
+              starsUserSelected: false,
+              feedback: null,
+              completed: false,
+              feedbackResponses: [],
+            },
+          ]);
+          ratingTimerRef.current = setTimeout(() => {
+            setRatingJourneys((prev) =>
+              prev.map((journey) =>
+                journey.startMessageIndex === startMessageIndex
+                  ? { ...journey, loading: false }
+                  : journey
+              )
+            );
+            ratingTimerRef.current = null;
+          }, RATE_CANDIDATE_LOADING_MS);
+          return;
+        }
+      }
+
+      const name = findCandidateName(id);
+      if (!name) return;
+
+      if (sheetMode) {
+        openSheet(name);
+        return;
+      }
+
+      setSentMessages((prev) => [...prev, name]);
+      setWelcomeDismissed(true);
+    };
+
+    const handleRatingChange = (stars: number) => {
+      if (
+        !ratingJourney ||
+        ratingJourney.loading ||
+        ratingJourney.completed ||
+        ratingJourney.starsUserSelected
+      ) {
+        return;
+      }
+
+      const wholeNumber = Math.round(stars);
+      const messageIndex = sentMessages.length;
+      const hasFeedback = Boolean(ratingJourney.feedback?.trim());
+
+      // Pass the overall rating into chat as a whole-number user message.
+      setSentMessages((prev) => [...prev, String(wholeNumber)]);
+
+      if (hasFeedback) {
+        updateActiveJourney((prev) => ({
+          ...prev,
+          stars: wholeNumber,
+          starsUserSelected: true,
+          completed: true,
+          feedbackResponses: [
+            ...prev.feedbackResponses,
+            {
+              messageIndex,
+              variant: "success",
+              text: ratingWithFeedbackReply(wholeNumber),
+              submittedCard: {
+                rating: wholeNumber,
+                feedback: prev.feedback!.trim(),
+                ratingTone: "user",
+              },
+            },
+          ],
+        }));
+        return;
+      }
+
+      updateActiveJourney((prev) => ({
+        ...prev,
+        stars: wholeNumber,
+        starsUserSelected: true,
+        feedbackResponses: [
+          ...prev.feedbackResponses,
+          {
+            messageIndex,
+            variant: "success",
+            text: ratingAskFeedbackReply(prev.candidate.name, wholeNumber),
+          },
+        ],
+      }));
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -191,6 +452,7 @@ export const WinstonPanel = forwardRef<HTMLDivElement, WinstonPanelProps>(
       return () => {
         if (scheduleTimerRef.current) clearTimeout(scheduleTimerRef.current);
         if (sheetReplyTimerRef.current) clearTimeout(sheetReplyTimerRef.current);
+        clearRatingTimer();
       };
     }, []);
 
@@ -207,7 +469,7 @@ export const WinstonPanel = forwardRef<HTMLDivElement, WinstonPanelProps>(
     useEffect(() => {
       const el = sheetBodyRef.current;
       if (el && sheetSnap > 0) el.scrollTop = el.scrollHeight;
-    }, [sentMessages, latestExchange, scheduling, sheetSnap]);
+    }, [sentMessages, latestExchange, scheduling, sheetSnap, ratingJourneys]);
 
     useEffect(() => {
       if (!jobListOpen) setSelectionDisabled(false);
@@ -216,7 +478,11 @@ export const WinstonPanel = forwardRef<HTMLDivElement, WinstonPanelProps>(
     useLayoutEffect(() => {
       const el = bodyRef.current;
       if (el) el.scrollTop = el.scrollHeight;
-    }, [sentMessages, scheduling, job, chatStreamLoading]);
+    }, [sentMessages, scheduling, job, chatStreamLoading, ratingJourneys]);
+
+    const ratingCardLatest = isRatingCardLatest(ratingJourney, sentMessages.length);
+    const ratedCandidateIds = getRatedCandidateIds(ratingJourneys);
+    const inputPlaceholder = ratingCardLatest ? "Add feedback..." : "Message Winston...";
 
     const canReturnToChat =
       [jobListOpen, candidateAppOpen, contactCardOpen].filter(Boolean).length > 1;
@@ -236,12 +502,16 @@ export const WinstonPanel = forwardRef<HTMLDivElement, WinstonPanelProps>(
         <ChatStream
           items={buildSheetPeekStreamItems(latestExchange)}
           job={job}
+          moreCount={allCandidates.length}
           quickRepliesUsed={quickRepliesUsed}
+          ratedCandidateIds={ratedCandidateIds}
           onToggleSelect={onToggleSelect}
           onOpenMore={onOpenJobList}
-          onOpenCandidate={onOpenCandidate}
+          onOpenCandidate={handleOpenCandidate}
+          onCandidateRowClick={handleCandidateRowClick}
           onScheduleSelected={handleScheduleSelected}
           onQuickReply={handleQuickReply}
+          onRatingChange={handleRatingChange}
         />
       );
     };
@@ -253,14 +523,20 @@ export const WinstonPanel = forwardRef<HTMLDivElement, WinstonPanelProps>(
           sentMessages,
           latestExchange,
           scheduling,
+          scenarioId,
+          ratingJourneys,
         })}
         job={job}
+        moreCount={allCandidates.length}
         quickRepliesUsed={quickRepliesUsed}
+        ratedCandidateIds={ratedCandidateIds}
         onToggleSelect={onToggleSelect}
         onOpenMore={onOpenJobList}
-        onOpenCandidate={onOpenCandidate}
+        onOpenCandidate={handleOpenCandidate}
+        onCandidateRowClick={handleCandidateRowClick}
         onScheduleSelected={handleScheduleSelected}
         onQuickReply={handleQuickReply}
+        onRatingChange={handleRatingChange}
       />
     );
 
@@ -270,6 +546,7 @@ export const WinstonPanel = forwardRef<HTMLDivElement, WinstonPanelProps>(
           "panel",
           isDesktop ? "panel--desktop" : "",
           actionPanelOpen && isDesktop ? "panel--extended" : "",
+          swapSides ? "panel--swapped" : "",
           isAndroidChromeBrowser ? "panel--android-chrome" : "",
         ]
           .filter(Boolean)
@@ -307,20 +584,26 @@ export const WinstonPanel = forwardRef<HTMLDivElement, WinstonPanelProps>(
                     chatStreamLoading,
                     sentMessages,
                     scheduling,
+                    scenarioId,
+                    ratingJourneys,
                   })}
                   job={job}
+                  moreCount={allCandidates.length}
                   quickRepliesUsed={quickRepliesUsed}
+                  ratedCandidateIds={ratedCandidateIds}
                   onToggleSelect={onToggleSelect}
                   onOpenMore={onOpenJobList}
-                  onOpenCandidate={onOpenCandidate}
+                  onOpenCandidate={handleOpenCandidate}
+                  onCandidateRowClick={handleCandidateRowClick}
                   onScheduleSelected={handleScheduleSelected}
                   onQuickReply={handleQuickReply}
+                  onRatingChange={handleRatingChange}
                 />
                 </div>
               </div>
             </div>
 
-            {!welcomeExited ? (
+            {!welcomeExited && scenarioId === null ? (
               <WelcomeView
                 isOpen={isOpen}
                 dismissed={welcomeDismissed}
@@ -348,8 +631,10 @@ export const WinstonPanel = forwardRef<HTMLDivElement, WinstonPanelProps>(
                 candidates={allCandidates}
                 isOpen={jobListOpen}
                 selectionDisabled={selectionDisabled}
+                singleSelect={scenarioId === "rate-candidates"}
                 onToggleSelect={onToggleSelect}
                 onOpenCandidate={onOpenCandidate}
+                onCandidateRowClick={handleCandidateRowClick}
                 onScheduleSelected={handleScheduleSelected}
               />
 
@@ -415,7 +700,7 @@ export const WinstonPanel = forwardRef<HTMLDivElement, WinstonPanelProps>(
               ref={inputRef}
               className="panel-input"
               type="text"
-              placeholder="Message Winston..."
+              placeholder={inputPlaceholder}
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyDown}

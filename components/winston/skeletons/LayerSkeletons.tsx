@@ -57,12 +57,20 @@ export function QuickRepliesSkeleton() {
   );
 }
 
-export function JobListSkeleton({ rowCount = 6 }: { rowCount?: number }) {
+export function JobListSkeleton({
+  rowCount = 6,
+  showCheckbox = true,
+}: {
+  rowCount?: number;
+  showCheckbox?: boolean;
+}) {
   return (
     <div className="stream-skeleton-job-list" aria-hidden="true">
       {Array.from({ length: rowCount }, (_, i) => (
         <div className="job-list-row stream-skeleton-job-row" key={i}>
-          <div className="stream-skeleton-block stream-skeleton-checkbox" />
+          {showCheckbox ? (
+            <div className="stream-skeleton-block stream-skeleton-checkbox" />
+          ) : null}
           <div className="stream-skeleton-stack">
             <div className="stream-skeleton-block stream-skeleton-line medium" style={{ animationDelay: `${i * 0.06}s` }} />
             <div className="stream-skeleton-block stream-skeleton-line short" style={{ animationDelay: `${i * 0.06 + 0.04}s` }} />

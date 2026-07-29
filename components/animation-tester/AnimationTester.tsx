@@ -2,6 +2,7 @@
 
 import { forwardRef, useEffect, useState } from "react";
 import { AnimationSettings } from "@/lib/animation";
+import { ActiveScenarioId, SCENARIOS } from "@/lib/scenarios";
 import { useAccordionCards } from "@/hooks/useAnimationSettings";
 
 const EASE_OPTIONS = [
@@ -23,9 +24,12 @@ interface AnimationTesterProps {
   backOfficeOpen: boolean;
   settings: AnimationSettings;
   codeSnippets: { avatar: string; notif: string; panel: string; actionPanel: string };
+  activeScenarioId: ActiveScenarioId;
   onTogglePanel: () => void;
   onTriggerNotif: () => void;
   onToggleBackOffice: () => void;
+  onToggleSwapSides: () => void;
+  onSelectScenario: (id: ActiveScenarioId) => void;
   onSettingsChange: (patch: Partial<AnimationSettings>) => void;
   onSaveDefault: () => void;
   formatDuration: (ms: number) => string;
@@ -39,16 +43,21 @@ export const AnimationTester = forwardRef<HTMLDivElement, AnimationTesterProps>(
       backOfficeOpen,
       settings,
       codeSnippets,
+      activeScenarioId,
       onTogglePanel,
       onTriggerNotif,
       onToggleBackOffice,
+      onToggleSwapSides,
+      onSelectScenario,
       onSettingsChange,
       onSaveDefault,
       formatDuration,
     },
     ref
   ) {
-    const { openCards, toggleCard } = useAccordionCards();
+    // Scenarios open by default so the new section is usable without scrolling.
+    // Animation options start collapsed to free vertical space.
+    const { openCards, toggleCard } = useAccordionCards({ scenarios: true });
     const [savedConfirm, setSavedConfirm] = useState(false);
     const [collapsed, setCollapsed] = useState(false);
 
@@ -147,7 +156,7 @@ export const AnimationTester = forwardRef<HTMLDivElement, AnimationTesterProps>(
     return (
       <div className="controls" ref={ref}>
         <div className="controls-header">
-          <div className="controls-title">Animation tester</div>
+          <div className="controls-title">Options</div>
           <button
             className="controls-close"
             type="button"
@@ -161,101 +170,147 @@ export const AnimationTester = forwardRef<HTMLDivElement, AnimationTesterProps>(
           </button>
         </div>
 
-        <button
-          className={`toggle-btn${isOpen ? " is-open" : ""}`}
-          type="button"
-          onClick={onTogglePanel}
-        >
-          {isOpen ? "Close panel" : "Open panel"}
-        </button>
-
-        <button
-          className={`toggle-btn toggle-btn--secondary${backOfficeOpen ? " is-open" : ""}`}
-          type="button"
-          onClick={onToggleBackOffice}
-        >
-          {backOfficeOpen ? "Hide back-office slideout" : "Back-office slideout"}
-        </button>
-
         {card(
-          "avatar",
-          "Avatar",
-          "#4BD675",
-          <>
-            {variantSelect("avV", "Variant")}
-            {slider("avD", "Duration", 100, 2000, 50)}
-            {slider("avDel", "Delay", 0, 1500, 50)}
-          </>
+          "scenarios",
+          "Scenarios",
+          "#111",
+          <div className="scenario-list">
+            <button
+              type="button"
+              className={`scenario-btn${activeScenarioId === null ? " is-active" : ""}`}
+              aria-pressed={activeScenarioId === null}
+              onClick={() => onSelectScenario(null)}
+            >
+              0. Default
+            </button>
+            {SCENARIOS.map((scenario) => (
+              <button
+                key={scenario.id}
+                type="button"
+                className={`scenario-btn${activeScenarioId === scenario.id ? " is-active" : ""}`}
+                aria-pressed={activeScenarioId === scenario.id}
+                onClick={() =>
+                  onSelectScenario(activeScenarioId === scenario.id ? null : scenario.id)
+                }
+              >
+                {scenario.number}. {scenario.label}
+              </button>
+            ))}
+          </div>
         )}
 
         {card(
-          "notif",
-          "Notification",
-          "#B61200",
-          <>
-            <div className="field notif-trigger-row">
-              <div className="notif-toggle-wrap">
-                <span className="notif-toggle-label">{notifVisible ? "On" : "Off"}</span>
-                <button
-                  className={`notif-toggle-btn${notifVisible ? " visible" : ""}`}
-                  type="button"
-                  onClick={onTriggerNotif}
-                >
-                  {notifVisible ? "Hide" : "Show"}
-                </button>
-              </div>
-            </div>
-            {variantSelect("ntV", "Variant")}
-            {slider("ntD", "Duration", 100, 2000, 50)}
-            {slider("ntDel", "Delay", 0, 1500, 50)}
-          </>
-        )}
-
-        {card(
-          "panel",
-          "Panel",
+          "animation-options",
+          "Animation options",
           "#4a86e8",
           <>
-            {variantSelect("pnV", "Variant")}
-            {slider("pnD", "Duration", 100, 2000, 50)}
-            {slider("pnDel", "Delay", 0, 1500, 50)}
+            <button
+              className={`toggle-btn${isOpen ? " is-open" : ""}`}
+              type="button"
+              onClick={onTogglePanel}
+            >
+              {isOpen ? "Close panel" : "Open panel"}
+            </button>
+
+            <button
+              className={`toggle-btn toggle-btn--secondary${backOfficeOpen ? " is-open" : ""}`}
+              type="button"
+              onClick={onToggleBackOffice}
+            >
+              {backOfficeOpen ? "Hide back-office slideout" : "Back-office slideout"}
+            </button>
+
+            <button
+              className={`toggle-btn toggle-btn--secondary${settings.swapSides ? " is-open" : ""}`}
+              type="button"
+              onClick={onToggleSwapSides}
+              aria-pressed={settings.swapSides}
+              title="Flip the chat column and the action panel to opposite sides (desktop layout)"
+            >
+              {settings.swapSides ? "Restore panel sides" : "Swap panel sides"}
+            </button>
+
+            {card(
+              "avatar",
+              "Avatar",
+              "#4BD675",
+              <>
+                {variantSelect("avV", "Variant")}
+                {slider("avD", "Duration", 100, 2000, 50)}
+                {slider("avDel", "Delay", 0, 1500, 50)}
+              </>
+            )}
+
+            {card(
+              "notif",
+              "Notification",
+              "#B61200",
+              <>
+                <div className="field notif-trigger-row">
+                  <div className="notif-toggle-wrap">
+                    <span className="notif-toggle-label">{notifVisible ? "On" : "Off"}</span>
+                    <button
+                      className={`notif-toggle-btn${notifVisible ? " visible" : ""}`}
+                      type="button"
+                      onClick={onTriggerNotif}
+                    >
+                      {notifVisible ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                </div>
+                {variantSelect("ntV", "Variant")}
+                {slider("ntD", "Duration", 100, 2000, 50)}
+                {slider("ntDel", "Delay", 0, 1500, 50)}
+              </>
+            )}
+
+            {card(
+              "panel",
+              "Panel",
+              "#4a86e8",
+              <>
+                {variantSelect("pnV", "Variant")}
+                {slider("pnD", "Duration", 100, 2000, 50)}
+                {slider("pnDel", "Delay", 0, 1500, 50)}
+              </>
+            )}
+
+            {card(
+              "action",
+              "Action panel",
+              "#9b59b6",
+              <>
+                {variantSelect("apV", "Variant")}
+                {slider("apD", "Duration", 100, 2000, 50)}
+                {slider("apDel", "Delay", 0, 1500, 50)}
+              </>
+            )}
+
+            {card(
+              "css",
+              "CSS — last animation",
+              "#aaa",
+              <>
+                <div className="css-block-label">Avatar</div>
+                <div className="css-block">{codeSnippets.avatar}</div>
+                <div className="css-block-label">Notification</div>
+                <div className="css-block">{codeSnippets.notif}</div>
+                <div className="css-block-label">Panel</div>
+                <div className="css-block">{codeSnippets.panel}</div>
+                <div className="css-block-label">Action panel</div>
+                <div className="css-block">{codeSnippets.actionPanel}</div>
+              </>
+            )}
+
+            <button
+              className={`save-default-btn${savedConfirm ? " is-saved" : ""}`}
+              type="button"
+              onClick={handleSaveDefault}
+            >
+              {savedConfirm ? "Saved as default ✓" : "Save as default"}
+            </button>
           </>
         )}
-
-        {card(
-          "action",
-          "Action panel",
-          "#9b59b6",
-          <>
-            {variantSelect("apV", "Variant")}
-            {slider("apD", "Duration", 100, 2000, 50)}
-            {slider("apDel", "Delay", 0, 1500, 50)}
-          </>
-        )}
-
-        {card(
-          "css",
-          "CSS — last animation",
-          "#aaa",
-          <>
-            <div className="css-block-label">Avatar</div>
-            <div className="css-block">{codeSnippets.avatar}</div>
-            <div className="css-block-label">Notification</div>
-            <div className="css-block">{codeSnippets.notif}</div>
-            <div className="css-block-label">Panel</div>
-            <div className="css-block">{codeSnippets.panel}</div>
-            <div className="css-block-label">Action panel</div>
-            <div className="css-block">{codeSnippets.actionPanel}</div>
-          </>
-        )}
-
-        <button
-          className={`save-default-btn${savedConfirm ? " is-saved" : ""}`}
-          type="button"
-          onClick={handleSaveDefault}
-        >
-          {savedConfirm ? "Saved as default ✓" : "Save as default"}
-        </button>
       </div>
     );
   }

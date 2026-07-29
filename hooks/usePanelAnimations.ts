@@ -72,6 +72,15 @@ export function usePanelAnimations(
 
   const actionPanelOpen = jobListOpen || candidateAppOpen || contactCardOpen;
 
+  // Layers rest just outside the action column and slide inwards, so their
+  // parked position mirrors when the columns are swapped. Below the desktop
+  // breakpoint the action column overlays the whole panel from the right,
+  // regardless of the swap.
+  const layerHiddenX = useCallback(
+    (base: number) => (settingsRef.current.swapSides && isDesktopRef.current ? -base : base),
+    []
+  );
+
   const getPanelHideX = useCallback(() => {
     const { panelRef } = refs;
     if (panelRef.current) {
@@ -147,9 +156,9 @@ export function usePanelAnimations(
       if (isDesktopRef.current && refs.actionColRef.current) {
         gsap.set(refs.actionColRef.current, { autoAlpha: 0 });
       }
-      gsap.set(jobListLayerRef.current, { x: JOB_LIST_SLIDE });
-      gsap.set(candidateAppLayerRef.current, { x: CANDIDATE_SLIDE });
-      gsap.set(contactCardLayerRef.current, { x: CONTACT_CARD_SLIDE });
+      gsap.set(jobListLayerRef.current, { x: layerHiddenX(JOB_LIST_SLIDE) });
+      gsap.set(candidateAppLayerRef.current, { x: layerHiddenX(CANDIDATE_SLIDE) });
+      gsap.set(contactCardLayerRef.current, { x: layerHiddenX(CONTACT_CARD_SLIDE) });
     },
     { dependencies: [] }
   );
@@ -196,16 +205,16 @@ export function usePanelAnimations(
     setContactCardOpen(false);
     setHeaderMode("default");
     if (jobListLayerRef.current) {
-      gsap.set(jobListLayerRef.current, { x: JOB_LIST_SLIDE });
+      gsap.set(jobListLayerRef.current, { x: layerHiddenX(JOB_LIST_SLIDE) });
     }
     if (candidateAppLayerRef.current) {
-      gsap.set(candidateAppLayerRef.current, { x: CANDIDATE_SLIDE });
+      gsap.set(candidateAppLayerRef.current, { x: layerHiddenX(CANDIDATE_SLIDE) });
     }
     if (contactCardLayerRef.current) {
-      gsap.set(contactCardLayerRef.current, { x: CONTACT_CARD_SLIDE });
+      gsap.set(contactCardLayerRef.current, { x: layerHiddenX(CONTACT_CARD_SLIDE) });
     }
     collapseActionPanel(true);
-  }, [collapseActionPanel, refs]);
+  }, [collapseActionPanel, layerHiddenX, refs]);
 
   const toggle = useCallback(() => {
     const { avatarRef, notifRef, panelRef } = refs;
@@ -339,7 +348,7 @@ export function usePanelAnimations(
 
     if (candidateAppOpen && candidateAppLayerRef.current) {
       gsap.killTweensOf(candidateAppLayerRef.current);
-      gsap.set(candidateAppLayerRef.current, { x: CANDIDATE_SLIDE });
+      gsap.set(candidateAppLayerRef.current, { x: layerHiddenX(CANDIDATE_SLIDE) });
       setCandidateAppOpen(false);
     }
 
@@ -351,9 +360,9 @@ export function usePanelAnimations(
     }
 
     gsap.killTweensOf(jobListLayerRef.current);
-    gsap.set(jobListLayerRef.current, { x: JOB_LIST_SLIDE });
+    gsap.set(jobListLayerRef.current, { x: layerHiddenX(JOB_LIST_SLIDE) });
     gsap.to(jobListLayerRef.current, { x: 0, duration: LAYER_OPEN_DURATION, ease: "power2.out" });
-  }, [candidateAppOpen, contactCardOpen, expandActionPanel, jobListOpen, refs]);
+  }, [candidateAppOpen, contactCardOpen, expandActionPanel, jobListOpen, layerHiddenX, refs]);
 
   const closeJobList = useCallback(() => {
     const { jobListLayerRef, candidateAppLayerRef } = refs;
@@ -361,7 +370,7 @@ export function usePanelAnimations(
 
     if (candidateAppOpen && candidateAppLayerRef.current) {
       gsap.killTweensOf(candidateAppLayerRef.current);
-      gsap.set(candidateAppLayerRef.current, { x: CANDIDATE_SLIDE });
+      gsap.set(candidateAppLayerRef.current, { x: layerHiddenX(CANDIDATE_SLIDE) });
       setCandidateAppOpen(false);
     }
 
@@ -374,11 +383,11 @@ export function usePanelAnimations(
 
     gsap.killTweensOf(jobListLayerRef.current);
     gsap.to(jobListLayerRef.current, {
-      x: JOB_LIST_SLIDE,
+      x: layerHiddenX(JOB_LIST_SLIDE),
       duration: LAYER_CLOSE_DURATION,
       ease: "power2.in",
     });
-  }, [candidateAppOpen, collapseActionPanel, contactCardOpen, jobListOpen, refs]);
+  }, [candidateAppOpen, collapseActionPanel, contactCardOpen, jobListOpen, layerHiddenX, refs]);
 
   const openCandidateApp = useCallback(() => {
     const { candidateAppLayerRef } = refs;
@@ -394,9 +403,9 @@ export function usePanelAnimations(
     }
 
     gsap.killTweensOf(candidateAppLayerRef.current);
-    gsap.set(candidateAppLayerRef.current, { x: CANDIDATE_SLIDE });
+    gsap.set(candidateAppLayerRef.current, { x: layerHiddenX(CANDIDATE_SLIDE) });
     gsap.to(candidateAppLayerRef.current, { x: 0, duration: LAYER_OPEN_DURATION, ease: "power2.out" });
-  }, [candidateAppOpen, contactCardOpen, expandActionPanel, jobListOpen, refs]);
+  }, [candidateAppOpen, contactCardOpen, expandActionPanel, jobListOpen, layerHiddenX, refs]);
 
   const closeCandidateApp = useCallback(
     (instant = false) => {
@@ -412,17 +421,17 @@ export function usePanelAnimations(
 
       gsap.killTweensOf(candidateAppLayerRef.current);
       if (instant) {
-        gsap.set(candidateAppLayerRef.current, { x: CANDIDATE_SLIDE });
+        gsap.set(candidateAppLayerRef.current, { x: layerHiddenX(CANDIDATE_SLIDE) });
         return;
       }
 
       gsap.to(candidateAppLayerRef.current, {
-        x: CANDIDATE_SLIDE,
+        x: layerHiddenX(CANDIDATE_SLIDE),
         duration: LAYER_CLOSE_DURATION,
         ease: "power2.in",
       });
     },
-    [candidateAppOpen, collapseActionPanel, contactCardOpen, jobListOpen, refs]
+    [candidateAppOpen, collapseActionPanel, contactCardOpen, jobListOpen, layerHiddenX, refs]
   );
 
   const openContactCard = useCallback(() => {
@@ -439,9 +448,9 @@ export function usePanelAnimations(
     }
 
     gsap.killTweensOf(contactCardLayerRef.current);
-    gsap.set(contactCardLayerRef.current, { x: CONTACT_CARD_SLIDE });
+    gsap.set(contactCardLayerRef.current, { x: layerHiddenX(CONTACT_CARD_SLIDE) });
     gsap.to(contactCardLayerRef.current, { x: 0, duration: LAYER_OPEN_DURATION, ease: "power2.out" });
-  }, [candidateAppOpen, contactCardOpen, expandActionPanel, jobListOpen, refs]);
+  }, [candidateAppOpen, contactCardOpen, expandActionPanel, jobListOpen, layerHiddenX, refs]);
 
   const closeContactCard = useCallback(
     (instant = false) => {
@@ -457,17 +466,17 @@ export function usePanelAnimations(
 
       gsap.killTweensOf(contactCardLayerRef.current);
       if (instant) {
-        gsap.set(contactCardLayerRef.current, { x: CONTACT_CARD_SLIDE });
+        gsap.set(contactCardLayerRef.current, { x: layerHiddenX(CONTACT_CARD_SLIDE) });
         return;
       }
 
       gsap.to(contactCardLayerRef.current, {
-        x: CONTACT_CARD_SLIDE,
+        x: layerHiddenX(CONTACT_CARD_SLIDE),
         duration: LAYER_CLOSE_DURATION,
         ease: "power2.in",
       });
     },
-    [candidateAppOpen, collapseActionPanel, contactCardOpen, jobListOpen, refs]
+    [candidateAppOpen, collapseActionPanel, contactCardOpen, jobListOpen, layerHiddenX, refs]
   );
 
   const returnToChat = useCallback(() => {
@@ -476,7 +485,7 @@ export function usePanelAnimations(
     if (contactCardOpen && contactCardLayerRef.current) {
       gsap.killTweensOf(contactCardLayerRef.current);
       gsap.to(contactCardLayerRef.current, {
-        x: CONTACT_CARD_SLIDE,
+        x: layerHiddenX(CONTACT_CARD_SLIDE),
         duration: LAYER_CLOSE_DURATION,
         ease: "power2.in",
       });
@@ -486,7 +495,7 @@ export function usePanelAnimations(
     if (candidateAppOpen && candidateAppLayerRef.current) {
       gsap.killTweensOf(candidateAppLayerRef.current);
       gsap.to(candidateAppLayerRef.current, {
-        x: CANDIDATE_SLIDE,
+        x: layerHiddenX(CANDIDATE_SLIDE),
         duration: LAYER_CLOSE_DURATION,
         ease: "power2.in",
       });
@@ -496,7 +505,7 @@ export function usePanelAnimations(
     if (jobListOpen && jobListLayerRef.current) {
       gsap.killTweensOf(jobListLayerRef.current);
       gsap.to(jobListLayerRef.current, {
-        x: JOB_LIST_SLIDE,
+        x: layerHiddenX(JOB_LIST_SLIDE),
         duration: LAYER_CLOSE_DURATION,
         ease: "power2.in",
       });
@@ -505,22 +514,43 @@ export function usePanelAnimations(
 
     setHeaderMode("default");
     collapseActionPanel();
-  }, [candidateAppOpen, collapseActionPanel, contactCardOpen, jobListOpen, refs]);
+  }, [candidateAppOpen, collapseActionPanel, contactCardOpen, jobListOpen, layerHiddenX, refs]);
 
-  // Snap the panel width and container visibility to the correct resting state
-  // only when the breakpoint changes (e.g. resize). Layer open/close is owned by
-  // the expand/collapse animations, so we must not instantly set state then —
-  // doing so would clobber the in-flight container transition.
-  const prevIsDesktopRef = useRef<boolean | null>(null);
+  // Snap the panel width, container visibility and parked layer positions to the
+  // correct resting state only when the layout itself changes (breakpoint resize
+  // or a side swap). Layer open/close is owned by the expand/collapse
+  // animations, so we must not instantly set state then — doing so would clobber
+  // the in-flight container transition.
+  const prevLayoutRef = useRef<{ isDesktop: boolean; swapSides: boolean } | null>(null);
   useEffect(() => {
-    const { panelRef, actionColRef } = refs;
+    const { panelRef, actionColRef, jobListLayerRef, candidateAppLayerRef, contactCardLayerRef } =
+      refs;
     if (!panelRef.current) return;
 
-    const breakpointChanged = prevIsDesktopRef.current !== isDesktop;
-    prevIsDesktopRef.current = isDesktop;
-    if (!breakpointChanged) return;
+    const prev = prevLayoutRef.current;
+    const breakpointChanged = prev?.isDesktop !== isDesktop;
+    const swapChanged = prev?.swapSides !== settings.swapSides;
+    prevLayoutRef.current = { isDesktop, swapSides: settings.swapSides };
+    if (!breakpointChanged && !swapChanged) return;
 
     const hasOpenLayer = jobListOpen || candidateAppOpen || contactCardOpen;
+
+    // Layers that are currently closed are parked off the action column's outer
+    // edge, which flips with the swap.
+    const park = (
+      layerRef: React.RefObject<HTMLDivElement | null>,
+      open: boolean,
+      slide: number
+    ) => {
+      if (!layerRef.current || open) return;
+      gsap.killTweensOf(layerRef.current);
+      gsap.set(layerRef.current, { x: layerHiddenX(slide) });
+    };
+    park(jobListLayerRef, jobListOpen, JOB_LIST_SLIDE);
+    park(candidateAppLayerRef, candidateAppOpen, CANDIDATE_SLIDE);
+    park(contactCardLayerRef, contactCardOpen, CONTACT_CARD_SLIDE);
+
+    if (!breakpointChanged) return;
 
     if (isDesktop) {
       gsap.set(panelRef.current, {
@@ -539,7 +569,15 @@ export function usePanelAnimations(
         gsap.set(actionColRef.current, { clearProps: "opacity,visibility" });
       }
     }
-  }, [isDesktop, jobListOpen, candidateAppOpen, contactCardOpen, refs]);
+  }, [
+    isDesktop,
+    settings.swapSides,
+    jobListOpen,
+    candidateAppOpen,
+    contactCardOpen,
+    layerHiddenX,
+    refs,
+  ]);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
