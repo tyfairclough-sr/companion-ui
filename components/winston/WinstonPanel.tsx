@@ -326,7 +326,6 @@ export const WinstonPanel = forwardRef<HTMLDivElement, WinstonPanelProps>(
           const startMessageIndex = sentMessages.length;
           setSentMessages((prev) => [...prev, candidate.name]);
           setWelcomeDismissed(true);
-          if (jobListOpen) onCloseJobList();
           setRatingJourneys((prev) => [
             ...prev,
             {
